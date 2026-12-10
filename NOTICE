@@ -1,0 +1,16 @@
+pyang-rust
+Copyright 2026 Hitoshi Irino
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material bundled for examples and tests:
+
+  examples/goflowd/yang/ietf-ipfix-psamp.yang
+  examples/goflowd/yang/ietf-inet-types.yang
+  examples/goflowd/yang/ietf-yang-types.yang
+    These IETF YANG modules keep their original copyright notices
+    (IETF Trust and the persons identified as the document authors)
+    and are distributed under the license stated in each file.
+
+  examples/goflowd/yang/goflowd.yang
+    Taken from https://github.com/irino/goflowd (Apache License 2.0).

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyang-rust"
+dynamic = ["version"]
+description = "pyang output plugin that generates Rust (serde) structs from YANG"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["pyang>=2.5"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+
+# The version lives in one place: src/pyang_rust/__init__.py.
+[tool.setuptools.dynamic]
+version = { attr = "pyang_rust.__version__" }
+
+# pyang calls the entry point object, so it must reference a function.
+[project.entry-points."pyang.plugin"]
+pyang-rust = "pyang_rust.plugin:pyang_plugin_init"
+
+[tool.setuptools.packages.find]
+where = ["src"]

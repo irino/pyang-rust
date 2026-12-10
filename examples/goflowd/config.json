@@ -1,0 +1,112 @@
+{
+  "observationPoint": [
+    {
+      "name": "pcap",
+      "observationDomainId": 1,
+      "ifName": [
+        "enp0s3"
+      ],
+      "direction": "ingress",
+      "selectionProcess": [
+        "All"
+      ]
+    }
+  ],
+  "selectionProcess": [
+    {
+      "name": "All",
+      "selector": [
+        {
+          "name": "Select all",
+          "selectAll": [
+            null
+          ]
+        }
+      ],
+      "cache": "Flow cache"
+    }
+  ],
+  "cache": [
+    {
+      "name": "Flow cache",
+      "timeoutCache": {
+        "maxFlows": 4096,
+        "activeTimeout": 5000,
+        "idleTimeout": 10000,
+        "cacheLayout": {
+          "cacheField": [
+            {
+              "name": "Field 1",
+              "ieName": "sourceIPv4Address",
+              "isFlowKey": [
+                null
+              ]
+            },
+            {
+              "name": "Field 2",
+              "ieName": "destinationIPv4Address",
+              "isFlowKey": [
+                null
+              ]
+            },
+            {
+              "name": "Field 3",
+              "ieName": "protocolIdentifier",
+              "isFlowKey": [
+                null
+              ]
+            },
+            {
+              "name": "Field 4",
+              "ieName": "sourceTransportPort",
+              "isFlowKey": [
+                null
+              ]
+            },
+            {
+              "name": "Field 5",
+              "ieName": "destinationTransportPort",
+              "isFlowKey": [
+                null
+              ]
+            },
+            {
+              "name": "Field 6",
+              "ieName": "flowStartMilliseconds"
+            },
+            {
+              "name": "Field 7",
+              "ieName": "flowEndMilliseconds"
+            },
+            {
+              "name": "Field 8",
+              "ieName": "octetDeltaCount"
+            },
+            {
+              "name": "Field 9",
+              "ieName": "packetDeltaCount"
+            }
+          ]
+        }
+      },
+      "exportingProcess": [
+        "UDP"
+      ]
+    }
+  ],
+  "exportingProcess": [
+    {
+      "name": "UDP",
+      "destination": [
+        {
+          "name": "UDP",
+          "udpExporter": {
+            "ipfixVersion": 10,
+            "destinationPort": 4739,
+            "destinationIPAddress": "192.168.1.1"
+          }
+        }
+      ]
+    }
+  ]
+}
