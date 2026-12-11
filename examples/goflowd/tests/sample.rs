@@ -88,6 +88,35 @@ fn accepts_plain_and_module_qualified_augment_names() {
 }
 
 #[test]
+fn serializes_the_sample_so_that_it_reads_back_the_same() {
+    let cfg: Ipfix = serde_json::from_str(SAMPLE).unwrap();
+    let text = serde_json::to_string(&cfg).unwrap();
+    let again: Ipfix = serde_json::from_str(&text).unwrap();
+    assert_eq!(cfg, again);
+    // Nothing is written for absent nodes.
+    assert!(!text.contains("null,") && !text.contains(":null"));
+}
+
+#[test]
+fn serializes_as_rfc_7951_json() {
+    let text = r#"{"observationPoint":[{"name":"p","observationDomainId":1,"offlineFile":"a.pcap","goflowd:maxObservingPackets":7}],
+        "selectionProcess":[{"name":"s","selector":[{"name":"x","selectAll":[null]}]}]}"#;
+    let cfg: Ipfix = serde_json::from_str(text).unwrap();
+    let json: serde_json::Value = serde_json::to_value(&cfg).unwrap();
+    let op = &json["observationPoint"][0];
+    // Nodes of another module are module-qualified.
+    assert_eq!(op["goflowd:offlineFile"], "a.pcap");
+    assert!(op.get("offlineFile").is_none());
+    // uint64 is a string.
+    assert_eq!(op["goflowd:maxObservingPackets"], "7");
+    // empty is [null].
+    assert_eq!(
+        json["selectionProcess"][0]["selector"][0]["selectAll"],
+        serde_json::json!([null])
+    );
+}
+
+#[test]
 fn rejects_unknown_fields() {
     let text = r#"{"observationPoint":[{"name":"p","bogus":1}]}"#;
     assert!(serde_json::from_str::<Ipfix>(text).is_err());
@@ -205,6 +234,39 @@ fn checks_decimal64_given_as_a_string() {
         r#"/selectionProcess[name="All"]/selector[name="s"]/sampUniProb/probability"#,
         "out of range"
     ));
+}
+
+fn exporting_process_with_mode(mode: &str) -> String {
+    sample_with(
+        "exportingProcess",
+        &format!(
+            r#"[{{"name":"UDP","exportMode":"{mode}","destination":[{{"name":"d","fileWriter":{{"file":"f"}}}}]}}]"#
+        ),
+    )
+}
+
+#[test]
+fn accepts_plain_and_qualified_identityref_values() {
+    for mode in ["parallel", "ietf-ipfix-psamp:parallel"] {
+        load(&exporting_process_with_mode(mode)).unwrap_or_else(|e| panic!("{mode}: {e:?}"));
+    }
+}
+
+#[test]
+fn reports_an_identityref_that_is_not_derived_from_the_base() {
+    // Not an identity at all, an identity of another base, and one that is
+    // the base itself (an identityref value is derived from the base).
+    for mode in ["bogus", "BOB", "exportMode", "ietf-ipfix-psamp:BOB"] {
+        let errors = violations(&exporting_process_with_mode(mode));
+        assert!(
+            has(
+                &errors,
+                "/exportingProcess[name=\"UDP\"]/exportMode",
+                "not an identity derived"
+            ),
+            "{mode}: {errors:?}"
+        );
+    }
 }
 
 #[test]

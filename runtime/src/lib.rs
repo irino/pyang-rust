@@ -4,14 +4,17 @@
 //! * [`Empty`]: the YANG `empty` type (`[null]` in RFC 7951 JSON).
 //! * [`de`]: deserializers that accept a JSON string or number for 64-bit
 //!   integers and `decimal64` (RFC 7951 encodes them as strings).
+//! * [`ser`]: the matching serializers (these types are written as strings).
 //! * [`Validate`] and the `check_*` helpers: YANG constraint checks.
 
 pub mod de;
+pub mod ser;
 mod validate;
 
 pub use validate::*;
 
 use serde::de::{self as serde_de, Deserialize, Deserializer};
+use serde::{Serialize, Serializer};
 
 /// The YANG `empty` type.
 ///
@@ -33,12 +36,18 @@ impl<'de> Deserialize<'de> for Empty {
     }
 }
 
+impl Serialize for Empty {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq([()])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Empty;
-    use serde::Deserialize;
+    use serde::{Deserialize, Serialize};
 
-    #[derive(Debug, Deserialize)]
+    #[derive(Debug, Serialize, Deserialize)]
     struct Holder {
         flag: Option<Empty>,
     }
@@ -47,6 +56,12 @@ mod tests {
     fn accepts_null_array() {
         let h: Holder = serde_json::from_str(r#"{"flag":[null]}"#).unwrap();
         assert_eq!(h.flag, Some(Empty));
+    }
+
+    #[test]
+    fn writes_null_array() {
+        let h = Holder { flag: Some(Empty) };
+        assert_eq!(serde_json::to_string(&h).unwrap(), r#"{"flag":[null]}"#);
     }
 
     #[test]

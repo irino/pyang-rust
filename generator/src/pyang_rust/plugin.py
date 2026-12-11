@@ -3,7 +3,7 @@
 
 Usage: pyang -f rust-serde -p <yang dir> <module>.yang ... -o generated.rs
 
-Design rules (see README.en.md):
+Design rules (see README.md):
   * pyang resolves uses/augment/typedef/choice; this plugin only walks the
     resolved tree (stmt.i_children).
   * Anything this plugin cannot map faithfully to a type raises EmitError
@@ -95,7 +95,7 @@ class RustSerdePlugin(plugin.PyangPlugin):
         ])
 
     def emit(self, ctx, modules, fd):
-        gen = _Generator(ctx.opts)
+        gen = _Generator(ctx.opts, ctx)
         fd.write(gen.generate(modules))
 
 
@@ -208,7 +208,8 @@ class _Field(object):
 
 class _Generator(object):
 
-    def __init__(self, opts):
+    def __init__(self, opts, ctx=None):
+        self.ctx = ctx
         self.include_state = getattr(opts, "rust_serde_include_state", False)
         self.runtime = getattr(opts, "rust_serde_runtime_crate",
                                "pyang_rust_runtime")
@@ -218,6 +219,7 @@ class _Generator(object):
         self.names = set()     # type names already used
         self.enums = {}        # id(enumeration type stmt) -> Rust type name
         self.patterns = []     # distinct XSD patterns used by checks
+        self.identity_sets = {}  # tuple of (module, name) -> Rust const name
         self.unchecked = []    # constraints that are not checked
         self._stack = []       # _Field chain from the root to the current struct
         self._schema = {}      # struct name -> {yang name: _Field}
@@ -241,7 +243,7 @@ class _Generator(object):
         for text in self.unchecked:
             header.append("// Not checked: " + text)
         header.append("")
-        header.append("use serde::Deserialize;")
+        header.append("use serde::{Deserialize, Serialize};")
         if self.validate:
             header.append("#[allow(unused_imports)]")
             header.append("use %s::Validate;" % self.runtime)
@@ -255,6 +257,13 @@ class _Generator(object):
             tail.append("pub const PATTERNS: &[&str] = &[")
             tail += ["%s," % _rust_str(p) for p in self.patterns]
             tail.append("];")
+        if self.validate and self.identity_sets:
+            for key, const in sorted(self.identity_sets.items(), key=lambda kv: kv[1]):
+                tail.append("/// Identities derived from the base of an identityref type,")
+                tail.append("/// as (module, name) pairs.")
+                tail.append("const %s: &[(&str, &str)] = &[" % const)
+                tail += ["(%s, %s)," % (_rust_str(m), _rust_str(n)) for m, n in key]
+                tail.append("];")
         text = "\n".join(header) + "\n".join(self.items)
         if tail:
             text += "\n" + _indent(tail) + "\n"
@@ -315,7 +324,7 @@ class _Generator(object):
                 keys = key.arg.split()
                 lines.append("/// YANG list key: %s" % key.arg)
         lines += [
-            "#[derive(Debug, Clone, Default, PartialEq, Deserialize)]",
+            "#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]",
             "#[serde(deny_unknown_fields)]",
             "pub struct %s {" % name,
         ]
@@ -349,11 +358,15 @@ class _Generator(object):
         fld = _Field(c, rust_name)
         self._by_node[id(c)] = fld
 
-        attrs = ['rename = "%s"' % c.arg]
         # RFC 7951: nodes from another module are module-qualified in JSON.
-        # Accept both the plain and the qualified name.
+        # Write the qualified name; accept both the plain and the qualified one.
         if c.i_module.i_modulename != parent.i_module.i_modulename:
-            attrs.append('alias = "%s:%s"' % (c.i_module.i_modulename, c.arg))
+            qualified = "%s:%s" % (c.i_module.i_modulename, c.arg)
+            attrs = ['rename(serialize = "%s", deserialize = "%s")'
+                     % (qualified, c.arg),
+                     'alias = "%s"' % qualified]
+        else:
+            attrs = ['rename = "%s"' % c.arg]
 
         kw = c.keyword
         if kw in ("container", "list"):
@@ -362,25 +375,31 @@ class _Generator(object):
             self._stack.pop()
             if kw == "container":
                 ty = "Option<%s>" % fld.child
+                attrs.append('skip_serializing_if = "Option::is_none"')
             else:
                 ty = "Vec<%s>" % fld.child
                 attrs.append("default")
+                attrs.append('skip_serializing_if = "Vec::is_empty"')
         elif kw in ("leaf", "leaf-list"):
             type_stmt = c.search_one("type")
             fld.ty = self._map_type(type_stmt, parent_name + _pascal(c.arg))
-            fld.checks = self._constraints(type_stmt, fld.ty)
+            fld.checks = self._constraints(type_stmt, fld.ty, c)
             self._note_leafref(fld, type_stmt)
             wide = fld.ty in _WIDE_TYPES
             if kw == "leaf":
                 ty = "Option<%s>" % fld.ty
+                attrs.append('skip_serializing_if = "Option::is_none"')
                 if wide:
                     attrs += ["default",
-                              'deserialize_with = "%s::de::opt"' % self.runtime]
+                              'deserialize_with = "%s::de::opt"' % self.runtime,
+                              'serialize_with = "%s::ser::opt"' % self.runtime]
             else:
                 ty = "Vec<%s>" % fld.ty
                 attrs.append("default")
+                attrs.append('skip_serializing_if = "Vec::is_empty"')
                 if wide:
-                    attrs.append('deserialize_with = "%s::de::vec"' % self.runtime)
+                    attrs += ['deserialize_with = "%s::de::vec"' % self.runtime,
+                              'serialize_with = "%s::ser::vec"' % self.runtime]
         else:
             raise error.EmitError("unsupported node: " + _where(c))
 
@@ -427,7 +446,7 @@ class _Generator(object):
         name = self._unique(hint)
         self.enums[key] = name
         lines = [
-            "#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]",
+            "#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]",
             "pub enum %s {" % name,
         ]
         seen = set()
@@ -445,7 +464,7 @@ class _Generator(object):
 
     # ------------------------------------------------------------------
     # Leaf constraints: range, length, pattern
-    def _constraints(self, type_stmt, rust_type):
+    def _constraints(self, type_stmt, rust_type, node):
         """Return a list of (kind, data) constraints of an effective type."""
         if not self.validate:
             return []
@@ -472,6 +491,15 @@ class _Generator(object):
                 full = [(getattr(builtin, "min", None), getattr(builtin, "max", None))]
                 if n == "decimal64" or pairs != full:
                     out.append(("range", (pairs, n == "decimal64")))
+        elif n == "identityref":
+            derived = self._derived_identities(base)
+            if derived:
+                out.append(("identity", (node.i_module.i_modulename,
+                                         self._identity_set(derived))))
+            else:
+                self.unchecked.append(
+                    "identityref %s:%s: no derived identity among the given modules"
+                    % (node.i_module.arg, node.arg))
         elif n == "string":
             spec = next((s for s in chain
                          if isinstance(s, pyang_types.LengthTypeSpec)), None)
@@ -499,6 +527,25 @@ class _Generator(object):
                     out.append(("pattern", found))
         return out
 
+    def _derived_identities(self, base):
+        """Sorted (module, name) of the identities derived from all bases."""
+        spec = getattr(base, "i_type_spec", None)
+        bases = [b.i_identity for b in getattr(spec, "idbases", [])
+                 if getattr(b, "i_identity", None) is not None]
+        found = set()
+        if bases and self.ctx is not None:
+            for mod in self.ctx.modules.values():
+                for ident in getattr(mod, "i_identities", {}).values():
+                    if all(pyang_types.is_derived_from(ident, b) for b in bases):
+                        found.add((ident.main_module().arg, ident.arg))
+        return sorted(found)
+
+    def _identity_set(self, derived):
+        key = tuple(derived)
+        if key not in self.identity_sets:
+            self.identity_sets[key] = "IDENTITIES_%d" % (len(self.identity_sets) + 1)
+        return self.identity_sets[key]
+
     def _leaf_checks(self, fld):
         """Return Rust statements that check the leaf value `v`."""
         lines = []
@@ -521,6 +568,11 @@ class _Generator(object):
                 lines.append(
                     "rt::check_length(errors, &leaf_path, v.chars().count(), "
                     "&[%s], \"%s\");" % (arr, spec))
+            elif kind == "identity":
+                home, const = data
+                lines.append(
+                    "rt::check_identity(errors, &leaf_path, v, %s, %s);"
+                    % (_rust_str(home), const))
             elif kind == "pattern":
                 arr = ", ".join("(%s, %s)" % (_rust_str(t), "true" if inv else "false")
                                 for t, inv in data)

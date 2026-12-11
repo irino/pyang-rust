@@ -5,7 +5,7 @@ structs for [serde](https://serde.rs/) from YANG modules, plus a small runtime
 crate. The generated types read YANG-modeled JSON (RFC 7951) such as
 configuration files.
 
-> Status: experimental (0.1.0). The supported YANG subset is deliberately
+> Status: experimental (0.2.0). The supported YANG subset is deliberately
 > small; anything outside it makes the generator fail instead of emitting a
 > wrong type.
 
@@ -78,8 +78,8 @@ are rejected instead of being misread. Generated code exports `PATTERNS`; call
 
 ## Current limitations
 
-* `identityref` is a plain `String` (module prefixes are not interpreted).
-* Deserialization only (no `Serialize`).
+* `identityref` is a plain `String`. `validate()` checks it against the identities derived from the base among the modules given to pyang (RFC 7951, section 6.8: `module:name`, or a plain name for an identity of the leaf's own module). A qualified value of a module that defines none of them is accepted; if no derived identity is known, the leaf is not checked (see the `// Not checked:` header). `identityref` inside a `union` is not checked.
+* `Serialize` writes RFC 7951 JSON: nodes of another module (augments) are module-qualified, `int64` / `uint64` / `decimal64` are strings, `empty` is `[null]`. `decimal64` has no fraction-digits (`f64`), so the shortest text that reads back as the same value is written.
 * Generated code is not rustfmt-formatted; put `#[rustfmt::skip]` on the
   `mod` that includes it.
 * Unsupported (error): `bits`, `anydata`, `anyxml`, `rpc`, `action`,

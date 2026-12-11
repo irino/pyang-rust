@@ -4,10 +4,10 @@ YANG モジュールから [serde](https://serde.rs/) 用の Rust 構造体を�
 [pyang](https://github.com/mbj4668/pyang) の出力プラグインと、小さな実行時クレートです。
 生成された型は、設定ファイルのような YANG 由来の JSON (RFC 7951) を読み込めます。
 
-> 状態: 実験的 (0.1.0)。対応する YANG の範囲は意図的に小さくしています。
+> 状態: 実験的 (0.2.0)。対応する YANG の範囲は意図的に小さくしています。
 > 範囲外のものは、誤った型を黙って出力せず、エラーで止まります。
 
-English: [README.en.md](README.en.md)
+English: [README.md](README.md)
 
 ## 目的
 
@@ -74,8 +74,8 @@ Rust のフィールド名は snake_case にします。
 
 ## 現在の制限
 
-* `identityref` は単なる `String` です (モジュール接頭辞は解釈しません)。
-* 読み込みのみです (`Serialize` なし)。
+* `identityref` は `String` のままですが、`validate()` が pyang に渡したモジュールの範囲で、base から派生した identity かどうかを検査します (RFC 7951 6.8: `module:name`、またはリーフと同じモジュールの identity なら素の名前)。派生 identity が1つもない/分からないモジュールの修飾名は受け入れ、派生 identity が1つも分からないリーフは検査しません (出力先頭の `// Not checked:` に出ます)。`union` の中の `identityref` は検査しません。
+* `Serialize` は RFC 7951 の JSON を書き出します。他モジュールのノード (augment) はモジュール名付き、`int64` / `uint64` / `decimal64` は文字列、`empty` は `[null]` です。`decimal64` は fraction-digits を持たない (`f64`) ので、同じ値として読み戻せる最短の文字列で書きます。
 * 生成コードは rustfmt で整形していません。取り込む `mod` に `#[rustfmt::skip]` を付けてください。
 * 未対応 (エラー): `bits`、`anydata`、`anyxml`、`rpc`、`action`、`notification`、
   文字列系以外のメンバを含む union。

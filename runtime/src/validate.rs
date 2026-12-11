@@ -242,6 +242,38 @@ fn regex_for(xsd: &str) -> Option<Arc<Regex>> {
         .clone()
 }
 
+/// Checks an `identityref` value (RFC 7951, section 6.8).
+///
+/// `derived` lists the `(module, identity)` pairs derived from the base
+/// identities, `home` is the module of the leaf. The value must be
+/// `module:identity`, or a plain `identity` when it is defined in `home`.
+/// A qualified value whose module defines none of `derived` is accepted: that
+/// module may not have been given to the generator.
+pub fn check_identity(
+    errors: &mut Vec<ValidationError>,
+    path: &str,
+    value: &str,
+    home: &str,
+    derived: &[(&str, &str)],
+) {
+    let valid = match value.split_once(':') {
+        Some((module, name)) => {
+            derived.iter().any(|&(m, n)| m == module && n == name)
+                || !derived.iter().any(|&(m, _)| m == module)
+        }
+        None => derived.iter().any(|&(m, n)| m == home && n == value),
+    };
+    if !valid {
+        errors.push(ValidationError::new(
+            path,
+            format!(
+                "value {value:?} is not an identity derived from the base \
+                 (use module:identity for an identity of another module)"
+            ),
+        ));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -257,6 +289,25 @@ mod tests {
         check_patterns(&mut e, "/z", "ab", &[(r"a.*", true)]);
         let paths: Vec<_> = e.iter().map(|x| x.path.as_str()).collect();
         assert_eq!(paths, ["/x", "/y", "/z", "/z"]);
+    }
+
+    #[test]
+    fn identityref() {
+        let derived = [("m", "a"), ("m", "b"), ("other", "c")];
+        let mut e = Vec::new();
+        check_identity(&mut e, "/ok", "a", "m", &derived);
+        check_identity(&mut e, "/ok", "m:b", "m", &derived);
+        check_identity(&mut e, "/ok", "other:c", "m", &derived);
+        // A module that is not known to the generator cannot be judged.
+        check_identity(&mut e, "/ok", "elsewhere:x", "m", &derived);
+        assert!(e.is_empty());
+        // Defined in another module: it must be qualified.
+        check_identity(&mut e, "/bad1", "c", "m", &derived);
+        // Not derived from the base.
+        check_identity(&mut e, "/bad2", "x", "m", &derived);
+        check_identity(&mut e, "/bad3", "m:x", "m", &derived);
+        let paths: Vec<_> = e.iter().map(|x| x.path.as_str()).collect();
+        assert_eq!(paths, ["/bad1", "/bad2", "/bad3"]);
     }
 
     #[test]
