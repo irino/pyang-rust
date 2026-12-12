@@ -125,6 +125,21 @@ def _where(stmt):
     return "%s '%s' (%s)" % (stmt.keyword, stmt.arg, stmt.pos)
 
 
+def _copyright(module):
+    """The copyright sentence in the description of a module, or None.
+
+    A module of the IETF has it ("Copyright (c) 2012 IETF Trust and the persons identified as the
+    document authors.  All rights reserved.") and the license that goes with it.  The code that
+    is made from the module is derived from it, so the header of the code says so.
+    """
+    description = module.search_one("description")
+    if description is None:
+        return None
+    text = " ".join(description.arg.split())
+    found = re.search(r"Copyright \(c\)[^.]*\.( All rights reserved\.)?", text)
+    return found.group(0) if found else None
+
+
 def _doc(stmt):
     desc = stmt.search_one("description")
     if desc is None:
@@ -240,6 +255,11 @@ class _Generator(object):
             % (__version__, FORMAT_NAME),
             "// Source modules: " + ", ".join(m.arg for m in modules),
         ]
+        for m in modules:
+            notice = _copyright(m)
+            if notice:
+                header.append("// Derived from %s: %s See the license terms in the module."
+                              % (m.arg, notice))
         for text in self.unchecked:
             header.append("// Not checked: " + text)
         header.append("")

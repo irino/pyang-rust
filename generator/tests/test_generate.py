@@ -75,6 +75,21 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("check_patterns", r.stdout)
 
+    def test_copyright_of_a_source_module_is_in_the_header(self):
+        yang = ('module t { namespace "urn:t"; prefix t;'
+                ' description "Test\n\n Copyright (c) 2012 IETF Trust and the persons identified'
+                ' as\n the document authors.  All rights reserved.\n Redistribution and use.";'
+                ' container c { leaf a { type string; } } }')
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.yang")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(yang)
+            r = run_pyang(["-p", d, path])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("// Derived from t: Copyright (c) 2012 IETF Trust and the persons identified"
+                      " as the document authors. All rights reserved. See the license terms in"
+                      " the module.", r.stdout)
+
     def test_unchecked_leafref_is_reported_in_the_header(self):
         yang = ('module t { namespace "urn:t"; prefix t;'
                 ' container c { leaf a { type string; }'
