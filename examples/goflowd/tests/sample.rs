@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: BSD-2-Clause
 use goflowd_config_example::generated::{Direction, Ipfix, PATTERNS};
 use goflowd_config_example::resolve::{pipelines, ResolveError};
 use goflowd_config_example::{load, LoadError};

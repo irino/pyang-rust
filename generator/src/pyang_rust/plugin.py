@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: BSD-2-Clause
 """pyang output plugin: YANG -> Rust structs for serde (RFC 7951 JSON).
 
 Usage: pyang -f rust-serde -p <yang dir> <module>.yang ... -o generated.rs

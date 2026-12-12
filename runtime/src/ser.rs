@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: BSD-2-Clause
 //! Serializers for YANG types that RFC 7951 encodes as JSON strings.
 //!
 //! These are the counterparts of [`crate::de`]: `int64`, `uint64` and

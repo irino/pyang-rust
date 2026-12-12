@@ -112,4 +112,4 @@ installed is the one that is used.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Two-clause BSD license (BSD-2-Clause). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

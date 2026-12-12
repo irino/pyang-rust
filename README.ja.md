@@ -106,4 +106,4 @@ make test       # Python のテストと cargo test
 
 ## ライセンス
 
-Apache License 2.0。[LICENSE](LICENSE) と [NOTICE](NOTICE) を参照してください。
+2 条項 BSD ライセンス(BSD-2-Clause)。[LICENSE](LICENSE) と [NOTICE](NOTICE) を参照してください。

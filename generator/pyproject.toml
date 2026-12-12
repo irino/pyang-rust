@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "pyang-rust"
 dynamic = ["version"]
 description = "pyang output plugin that generates Rust (serde) structs from YANG"
-license = "Apache-2.0"
+license = "BSD-2-Clause"
 requires-python = ">=3.11"
 dependencies = ["pyang>=2.5"]
 classifiers = [

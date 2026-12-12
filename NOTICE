@@ -1,7 +1,7 @@
 pyang-rust
 Copyright 2026 Hitoshi Irino
 
-Licensed under the Apache License, Version 2.0 (see LICENSE).
+Licensed under the two-clause BSD license (BSD-2-Clause, see LICENSE).
 
 Third-party material bundled for examples and tests:
 
@@ -13,4 +13,4 @@ Third-party material bundled for examples and tests:
     and are distributed under the license stated in each file.
 
   examples/goflowd/yang/goflowd.yang
-    Taken from https://github.com/irino/goflowd (Apache License 2.0).
+    Taken from https://github.com/irino/goflowd (BSD-2-Clause).

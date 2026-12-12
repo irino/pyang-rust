@@ -10,7 +10,7 @@ pyang-rust generates serde-based Rust structs (and validation code) from YANG
 modules. It consists of a pyang output plugin (`-f rust-serde`, Python) and a
 runtime crate (`pyang-rust-runtime`). It is a separate, general-purpose
 project (not part of rsoftflowd and not specific to goflowd), licensed under
-Apache-2.0. It started from the need to reproduce goflowd's YANG + ygot based
+BSD-2-Clause. It started from the need to reproduce goflowd's YANG + ygot based
 configuration handling in Rust.
 
 ## Rules

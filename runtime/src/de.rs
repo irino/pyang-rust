@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: BSD-2-Clause
 //! Deserializers for YANG types that RFC 7951 encodes as JSON strings.
 //!
 //! `int64`, `uint64` and `decimal64` are strings in RFC 7951, but hand-written

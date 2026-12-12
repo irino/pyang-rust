@@ -57,5 +57,5 @@
   example configuration passes pyang-rust validation; other existing
   configurations were not tried.
 * `NOTICE` says "Copyright 2026 Hitoshi Irino". The IETF YANG modules keep
-  their original notices. `goflowd.yang` is listed as under goflowd's LICENSE
-  (Apache-2.0).
+  their original notices. `goflowd.yang` is listed as taken from goflowd
+  (BSD-2-Clause).
